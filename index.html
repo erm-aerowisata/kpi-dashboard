@@ -589,7 +589,13 @@
         btn.textContent = "Masuk ke Dashboard";
       }
     });
-// ====== SINKRONISASI GOOGLE SHEETS & DOWNLOAD EXCEL (CSV) ======
+// ====== SINKRONISASI GOOGLE SHEETS (ISO 31000) & DOWNLOAD EXCEL (CSV) ======
+  function formatRupiah(num) {
+    const n = Number(num) || 0;
+    if (!n) return "-";
+    return "Rp " + n.toLocaleString("id-ID");
+  }
+
   async function syncRisksFromSheet() {
     try {
       const res = await fetch(API_LOGIN_URL, {
@@ -600,28 +606,52 @@
       if (data.ok && Array.isArray(data.risks) && data.risks.length > 0) {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(data.risks));
         if (typeof renderAll === "function") renderAll();
+        enhanceRiskTableWithObjectives(data.risks);
       }
     } catch (err) {
       console.warn("Gagal sinkronisasi dari Sheets, pakai cache lokal.", err);
+      const cached = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+      enhanceRiskTableWithObjectives(cached);
     }
   }
 
-  async function saveRiskToSheet(riskObj) {
-    const session = JSON.parse(sessionStorage.getItem(SESSION_KEY) || "{}");
-    try {
-      const res = await fetch(API_LOGIN_URL, {
-        method: "POST",
-        body: JSON.stringify({
-          action: "addRisk",
-          username: session.username || "user",
-          risk: riskObj
-        })
-      });
-      const data = await res.json();
-      if (!data.ok) alert("Catatan: Gagal simpan ke Sheets: " + data.message);
-    } catch (err) {
-      alert("Koneksi ke Google Sheets terganggu. Data sementara disimpan di browser.");
-    }
+  // Perkaya tampilan tabel dengan urutan ISO 31000: Tujuan & Target -> Proses Bisnis -> Risiko -> Estimasi Rp
+  function enhanceRiskTableWithObjectives(risks) {
+    if (!risks || !risks.length) return;
+    const rows = document.querySelectorAll("table tbody tr");
+    rows.forEach(tr => {
+      const firstCell = tr.querySelector("td");
+      if (!firstCell) return;
+      const kode = firstCell.textContent.trim();
+      const item = risks.find(r => r.kode === kode);
+      if (!item || tr.dataset.isoEnhanced === "1") return;
+
+      const eventCell = tr.querySelectorAll("td")[3];
+      if (eventCell && (item.objective || item.targetKpi || item.estimasiRp)) {
+        const badgeHtml = `
+          <div class="mb-1.5 pb-1.5 border-b border-slate-100 text-[11px] leading-snug">
+            ${item.prosesBisnis ? `<span class="inline-block bg-blue-50 text-blue-800 font-semibold px-1.5 py-0.5 rounded mr-1">Proses: ${item.prosesBisnis}</span>` : ""}
+            ${item.targetKpi ? `<span class="inline-block bg-emerald-50 text-emerald-800 font-semibold px-1.5 py-0.5 rounded">🎯 Target: ${item.targetKpi}</span>` : ""}
+            ${item.objective ? `<div class="text-slate-600 mt-0.5"><strong>Tujuan:</strong> ${item.objective}</div>` : ""}
+          </div>
+        `;
+        const footerHtml = item.estimasiRp ? `
+          <div class="mt-1.5 text-[11px] text-rose-700 font-semibold">
+            💰 Estimasi Dampak: ${formatRupiah(item.estimasiRp)} / kejadian
+          </div>
+        ` : "";
+        const targetHtml = (item.tgtL && item.tgtI) ? `
+          <div class="mt-1 text-[10px] text-slate-500">
+            Target Akhir: <strong>${item.tgtL * item.tgtI} (${item.tgtL}×${item.tgtI})</strong>
+          </div>
+        ` : "";
+
+        eventCell.innerHTML = badgeHtml + eventCell.innerHTML + footerHtml;
+        const resCell = tr.querySelectorAll("td")[5];
+        if (resCell) resCell.innerHTML += targetHtml;
+        tr.dataset.isoEnhanced = "1";
+      }
+    });
   }
 
   function downloadRisksCSV() {
@@ -633,10 +663,12 @@
     }
 
     const headers = [
-      "Kode", "LOB", "Kategori", "Peristiwa Risiko", "Akar Masalah",
+      "Kode", "LOB", "Objective / Tujuan", "Target KPI", "Proses Bisnis",
+      "Kategori", "Peristiwa Risiko", "Akar Masalah", "Estimasi Kerugian (Rp)",
       "Inherent L", "Inherent I", "Skor Inherent",
       "Residual L", "Residual I", "Skor Residual",
-      "Perlakuan", "PIC"
+      "Target L", "Target I", "Skor Target",
+      "Perlakuan", "Rencana Mitigasi", "PIC"
     ];
 
     const escapeCSV = (val) => `"${String(val ?? "").replace(/"/g, '""')}"`;
@@ -644,11 +676,14 @@
     const rows = risks.map(r => {
       const inhScore = (Number(r.inhL) || 0) * (Number(r.inhI) || 0);
       const resScore = (Number(r.resL) || 0) * (Number(r.resI) || 0);
+      const tgtScore = (Number(r.tgtL) || 0) * (Number(r.tgtI) || 0);
       return [
-        r.kode, r.lob, r.kategori, r.peristiwa, r.akar,
+        r.kode, r.lob, r.objective || "", r.targetKpi || "", r.prosesBisnis || "",
+        r.kategori, r.peristiwa, r.akar, Number(r.estimasiRp) || 0,
         r.inhL, r.inhI, inhScore,
         r.resL, r.resI, resScore,
-        r.perlakuan, r.pic
+        r.tgtL || "", r.tgtI || "", tgtScore || "",
+        r.perlakuan, r.mitigasi || "", r.pic
       ].map(escapeCSV).join(";");
     });
 
@@ -658,14 +693,13 @@
     const link = document.createElement("a");
     const tgl = new Date().toISOString().slice(0, 10);
     link.setAttribute("href", url);
-    link.setAttribute("download", `Risk_Register_Aerowisata_${tgl}.csv`);
+    link.setAttribute("download", `Risk_Register_ISO31000_Aerowisata_${tgl}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
   }
 
-  // Otomatis tambahkan tombol "Download Excel (CSV)" di sebelah "Reset Data Contoh"
   function injectDownloadButton() {
     if (document.getElementById("btn-download-csv")) return;
     const links = Array.from(document.querySelectorAll("button, a"));
