@@ -589,16 +589,109 @@
         btn.textContent = "Masuk ke Dashboard";
       }
     });
-
-    // Init
-    (function init() {
-      const saved = sessionStorage.getItem(SESSION_KEY);
-      if (saved) {
-        applySession(JSON.parse(saved));
-      } else {
-        renderAll();
+// ====== SINKRONISASI GOOGLE SHEETS & DOWNLOAD EXCEL (CSV) ======
+  async function syncRisksFromSheet() {
+    try {
+      const res = await fetch(API_LOGIN_URL, {
+        method: "POST",
+        body: JSON.stringify({ action: "getRisks" })
+      });
+      const data = await res.json();
+      if (data.ok && Array.isArray(data.risks) && data.risks.length > 0) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data.risks));
+        if (typeof renderAll === "function") renderAll();
       }
-    })();
+    } catch (err) {
+      console.warn("Gagal sinkronisasi dari Sheets, pakai cache lokal.", err);
+    }
+  }
+
+  async function saveRiskToSheet(riskObj) {
+    const session = JSON.parse(sessionStorage.getItem(SESSION_KEY) || "{}");
+    try {
+      const res = await fetch(API_LOGIN_URL, {
+        method: "POST",
+        body: JSON.stringify({
+          action: "addRisk",
+          username: session.username || "user",
+          risk: riskObj
+        })
+      });
+      const data = await res.json();
+      if (!data.ok) alert("Catatan: Gagal simpan ke Sheets: " + data.message);
+    } catch (err) {
+      alert("Koneksi ke Google Sheets terganggu. Data sementara disimpan di browser.");
+    }
+  }
+
+  function downloadRisksCSV() {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    const risks = raw ? JSON.parse(raw) : [];
+    if (!risks.length) {
+      alert("Belum ada data risiko untuk diunduh.");
+      return;
+    }
+
+    const headers = [
+      "Kode", "LOB", "Kategori", "Peristiwa Risiko", "Akar Masalah",
+      "Inherent L", "Inherent I", "Skor Inherent",
+      "Residual L", "Residual I", "Skor Residual",
+      "Perlakuan", "PIC"
+    ];
+
+    const escapeCSV = (val) => `"${String(val ?? "").replace(/"/g, '""')}"`;
+
+    const rows = risks.map(r => {
+      const inhScore = (Number(r.inhL) || 0) * (Number(r.inhI) || 0);
+      const resScore = (Number(r.resL) || 0) * (Number(r.resI) || 0);
+      return [
+        r.kode, r.lob, r.kategori, r.peristiwa, r.akar,
+        r.inhL, r.inhI, inhScore,
+        r.resL, r.resI, resScore,
+        r.perlakuan, r.pic
+      ].map(escapeCSV).join(";");
+    });
+
+    const csvContent = "\uFEFF" + headers.map(escapeCSV).join(";") + "\n" + rows.join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    const tgl = new Date().toISOString().slice(0, 10);
+    link.setAttribute("href", url);
+    link.setAttribute("download", `Risk_Register_Aerowisata_${tgl}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  }
+
+  // Otomatis tambahkan tombol "Download Excel (CSV)" di sebelah "Reset Data Contoh"
+  function injectDownloadButton() {
+    if (document.getElementById("btn-download-csv")) return;
+    const links = Array.from(document.querySelectorAll("button, a"));
+    const resetBtn = links.find(el => el.textContent && el.textContent.includes("Reset Data Contoh"));
+    if (resetBtn && resetBtn.parentElement) {
+      const btn = document.createElement("button");
+      btn.id = "btn-download-csv";
+      btn.type = "button";
+      btn.textContent = "⬇ Download Excel (CSV)";
+      btn.className = "bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold px-3 py-1.5 rounded-lg shadow transition mr-3";
+      btn.onclick = downloadRisksCSV;
+      resetBtn.parentElement.insertBefore(btn, resetBtn);
+    }
+  }
+
+  // Init
+  (function init() {
+    injectDownloadButton();
+    const saved = sessionStorage.getItem(SESSION_KEY);
+    if (saved) {
+      applySession(JSON.parse(saved));
+    } else {
+      renderAll();
+    }
+    syncRisksFromSheet();
+  })();
   </script>
 </body>
 </html>
