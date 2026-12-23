@@ -565,7 +565,16 @@
         resL: Number(document.getElementById("resL").value),
         resI: Number(document.getElementById("resI").value),
         pic: document.getElementById("riskPic").value.trim(),
-        root: document.getElementById("riskRoot").value.trim()
+        root: document.getElementById("riskRoot").value.trim(),
+        prosesBisnis: document.getElementById("inputProsesBisnis").value.trim(),
+    targetKpi: document.getElementById("inputTargetKpi").value.trim(),
+    objective: document.getElementById("inputObjective").value.trim(),
+    estimasiRp: Number(document.getElementById("inputEstimasiRp").value) || 0,
+    tgtL: Number(document.getElementById("inputTgtL").value) || 0,
+    tgtI: Number(document.getElementById("inputTgtI").value) || 0,
+    mitigasi: document.getElementById("inputMitigasi").value.trim(),
+    peristiwa: document.getElementById("riskName").value.trim(),
+    akar: document.getElementById("riskRoot").value.trim()
       });
       saveRisks();
       e.target.reset();
