@@ -664,9 +664,6 @@
 
         // Langsung isi ulang sel agar tidak pernah muncul "undefined" lagi
         eventCell.innerHTML = badgeHtml + riskHtml + footerHtml + mitigasiHtml;
-
-        // Langsung isi ulang sel agar tidak pernah muncul "undefined" lagi
-        eventCell.innerHTML = badgeHtml + riskHtml + footerHtml;
         const resCell = tr.querySelectorAll("td")[5];
         if (resCell) resCell.innerHTML += targetHtml;
         tr.dataset.isoEnhanced = "1";
