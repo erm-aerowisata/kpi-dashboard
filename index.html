@@ -604,17 +604,24 @@
       });
       const data = await res.json();
       if (data.ok && Array.isArray(data.risks) && data.risks.length > 0) {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(data.risks));
+        const mapped = data.risks.map(r => ({
+          ...r,
+          code: r.kode,
+          category: r.kategori,
+          event: r.peristiwa,
+          cause: r.akar,
+          treatment: r.perlakuan
+        }));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(mapped));
         if (typeof renderAll === "function") renderAll();
-        enhanceRiskTableWithObjectives(data.risks);
+        setTimeout(() => enhanceRiskTableWithObjectives(mapped), 150);
       }
     } catch (err) {
       console.warn("Gagal sinkronisasi dari Sheets, pakai cache lokal.", err);
       const cached = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-      enhanceRiskTableWithObjectives(cached);
+      setTimeout(() => enhanceRiskTableWithObjectives(cached), 150);
     }
   }
-
   // Perkaya tampilan tabel dengan urutan ISO 31000: Tujuan & Target -> Proses Bisnis -> Risiko -> Estimasi Rp
   function enhanceRiskTableWithObjectives(risks) {
     if (!risks || !risks.length) return;
