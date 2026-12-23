@@ -651,11 +651,19 @@
             💰 Estimasi Dampak: ${formatRupiah(item.estimasiRp)} / kejadian
           </div>
         ` : "";
+        const mitigasiHtml = item.mitigasi ? `
+          <div class="mt-1.5 pt-1.5 border-t border-slate-100 text-[11px] text-slate-700 leading-snug bg-amber-50/70 p-1.5 rounded">
+            <strong class="text-amber-900">🛡️ Rencana Mitigasi:</strong> ${item.mitigasi}
+          </div>
+        ` : "";
         const targetHtml = (item.tgtL && item.tgtI) ? `
           <div class="mt-1 text-[10px] text-slate-500">
             Target Akhir: <strong>${item.tgtL * item.tgtI} (${item.tgtL}×${item.tgtI})</strong>
           </div>
         ` : "";
+
+        // Langsung isi ulang sel agar tidak pernah muncul "undefined" lagi
+        eventCell.innerHTML = badgeHtml + riskHtml + footerHtml + mitigasiHtml;
 
         // Langsung isi ulang sel agar tidak pernah muncul "undefined" lagi
         eventCell.innerHTML = badgeHtml + riskHtml + footerHtml;
