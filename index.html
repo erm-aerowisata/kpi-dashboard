@@ -634,13 +634,17 @@
       if (!item || tr.dataset.isoEnhanced === "1") return;
 
       const eventCell = tr.querySelectorAll("td")[3];
-      if (eventCell && (item.objective || item.targetKpi || item.estimasiRp)) {
+      if (eventCell) {
         const badgeHtml = `
           <div class="mb-1.5 pb-1.5 border-b border-slate-100 text-[11px] leading-snug">
             ${item.prosesBisnis ? `<span class="inline-block bg-blue-50 text-blue-800 font-semibold px-1.5 py-0.5 rounded mr-1">Proses: ${item.prosesBisnis}</span>` : ""}
-            ${item.targetKpi ? `<span class="inline-block bg-emerald-50 text-emerald-800 font-semibold px-1.5 py-0.5 rounded">🎯 Target: ${item.targetKpi}</span>` : ""}
-            ${item.objective ? `<div class="text-slate-600 mt-0.5"><strong>Tujuan:</strong> ${item.objective}</div>` : ""}
+            ${item.targetKpi ? `<span class="inline-block bg-emerald-50 text-emerald-800 font-semibold px-1.5 py-0.5 rounded mt-1">🎯 Target: ${item.targetKpi}</span>` : ""}
+            ${item.objective ? `<div class="text-slate-600 mt-1"><strong>Tujuan:</strong> ${item.objective}</div>` : ""}
           </div>
+        `;
+        const riskHtml = `
+          <div class="text-slate-900 font-semibold text-xs leading-snug">${item.peristiwa || "-"}</div>
+          <div class="text-slate-500 text-[11px] mt-0.5 leading-snug">${item.akar || "-"}</div>
         `;
         const footerHtml = item.estimasiRp ? `
           <div class="mt-1.5 text-[11px] text-rose-700 font-semibold">
@@ -653,7 +657,8 @@
           </div>
         ` : "";
 
-        eventCell.innerHTML = badgeHtml + eventCell.innerHTML + footerHtml;
+        // Langsung isi ulang sel agar tidak pernah muncul "undefined" lagi
+        eventCell.innerHTML = badgeHtml + riskHtml + footerHtml;
         const resCell = tr.querySelectorAll("td")[5];
         if (resCell) resCell.innerHTML += targetHtml;
         tr.dataset.isoEnhanced = "1";
